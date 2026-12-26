@@ -115,9 +115,12 @@ def normalize(scene):
 # left out of the current set and an unedited copy is removed on migration.
 RETIRED = ("desk-linen", "arena-mint", "violet-mist", "deep-current", "after-hours",
            "browser-tabs", "spreadsheet", "focus-breath", "quiet-night")
+# Dropped in v13; definitions stay above so defaults(12) can still identify unedited copies.
+RETIRED_V13 = ("spectral-turbine", "beam-duel", "binary-orbit", "plasma-vortex",
+               "neon-crosswind", "laser-loom")
 
 
-def defaults(version=12):
+def defaults(version=14):
     def layer(key, kind, name, **params):
         return {"id": key, "kind": kind, "name": name, "color_space": "rgb", **params}
 
@@ -449,7 +452,176 @@ def defaults(version=12):
                    targets=["ShiftLeft", "ControlLeft", "Space"], color="#8C6A1F", conditions=t_side),
         state, tap, brightness=.7)
     sided["tags"] = list(hud["tags"])
-    return [normalize(s) for s in current + [sided] + calm]
+    base = current + [sided] + calm
+    if version == 12:
+        return [normalize(s) for s in base]
+    base = [s for s in base if s["id"] not in RETIRED_V13]
+    # Soften loud leftovers without rewriting the shared definitions used by defaults(12).
+    softer = {
+        "vector-radar": preset("vector-radar", "Векторный радар", 90, 3400,
+            layer("radar-ground", "gradient_shift", "Экран радара", cycles=1,
+                  color="#07141F", color2="#1A3A48"),
+            layer("sweep", "radar", "Мягкий луч", cycles=2,
+                  color="#D8F4FF", color2="#5BC4C0"),
+            layer("rim", "contour_chase", "Метка на границе", cycles=2, width=.9,
+                  color="#B8E8DE", color2="#2A6B72")),
+        "party-cooldown": preset("party-cooldown", "Группа · QWER", 60, 5300,
+            layer("fog", "wave_interference", "Туман", color="#12182A", color2="#2A3A5A"),
+            accent("Умения", "#6AD8D0", "KeyQ", "KeyW", "KeyE", "KeyR"),
+            accent("Заклинания", "#E8B86A", "KeyD", "KeyF"),
+            accent("Предметы", "#9AA0E0", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6"),
+            layer("spark", "reactive_sparks", "Искры", color="#E8C98A", color2="#FFF6E4", life=470)),
+        "rally-dash": preset("rally-dash", "Ночная трасса", 60, 4600,
+            layer("asphalt", "wave_linear", "Асфальт", angle=90, color="#0A1524", color2="#2A4560"),
+            layer("rail", "contour_chase", "Огни трассы", color="#E07A3A", color2="#FFD9A0", cycles=2, width=2.0),
+            accent("Управление", "#8AD4E8", "wasd", "arrows"),
+            accent("Тормоз и переключение", "#D9986A", "Space", "ShiftLeft", "KeyQ", "KeyE")),
+        "shooter-loadout": preset("shooter-loadout", "Шутер · WASD", 60, 4200,
+            layer("steel", "wave_diamond", "Сталь", color="#101620", color2="#2C3A4E"),
+            layer("move", "solid", "Движение", scope="pick", targets=["wasd"], color="#4FC9B0"),
+            accent("Действия", "#E8C06A", "KeyR", "KeyE", "KeyF", "KeyG", "KeyQ"),
+            accent("Бег, присед, прыжок", "#6AB8E0", "ShiftLeft", "ControlLeft", "Space"),
+            accent("Оружие", "#A8A0E0", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5"),
+            layer("hit", "reactive_fade", "Отклик", color="#FFFFFF", color2="#7AD0C0", life=320)),
+    }
+    for scene in softer.values():
+        scene["tags"] = [tag for tag in next(s["tags"] for s in base if s["id"] == scene["id"])]
+    base = [softer.get(s["id"], s) for s in base]
+
+    useful = [
+        ("Атмосфера", preset("soft-prism", "Мягкая призма", 60, 7800,
+            layer("glass", "gradient_shift", "Стекло", color="#142033", color2="#3A5A78"),
+            layer("facet", "prism", "Грани", cycles=2, blend="screen", opacity=52,
+                  color="#1A2840", color2="#8FD4E8"),
+            layer("tap", "reactive_fade", "Блик", color="#EAF6FF", color2="#6AA8C8", life=620),
+            brightness=.55)),
+        ("Атмосфера", preset("ocean-glass", "Стеклянное море", 60, 9200,
+            layer("depth", "wave_linear", "Глубина", angle=12, color="#0A1E2E", color2="#1F6A78"),
+            layer("glass", "water_caustics", "Блики", clock="scene", cycles=2,
+                  color="#3AB8C8", color2="#D4FFF4"),
+            layer("ring", "ripple", "Круги", blend="screen", color="#C8F4FF", color2="#4A98B0",
+                  life=1100), brightness=.58)),
+        ("Атмосфера", preset("pastel-dawn", "Пастельный рассвет", 60, 11000,
+            layer("sky", "gradient_shift", "Рассвет", color="#5A3A68", color2="#F0A878",
+                  palette=[{"pos": 0, "color": "#3A2A58"}, {"pos": .45, "color": "#C87898"},
+                           {"pos": 1, "color": "#F0C090"}]),
+            layer("haze", "aurora", "Лента", color="#A888D0", color2="#F8D8B0", opacity=42),
+            layer("tap", "reactive_fade", "Тёплый след", color="#FFF4E8", color2="#E0A080", life=800),
+            brightness=.5)),
+        ("Музыка", preset("music-pulse", "Пульс музыки", 60, 6000,
+            layer("floor", "gradient_shift", "Сцена", color="#10101C", color2="#2A2040"),
+            layer("bars", "audio_spectrum", "Спектр", color="#5AD8C8", color2="#E8B060"),
+            layer("kick", "audio_pulse", "Бас", blend="screen", opacity=70,
+                  color="#F0A0C0", color2="#8060E0"), brightness=.7)),
+        ("Работа", preset("browser-flow", "Вкладки браузера", 60, 9000,
+            layer("page", "gradient_shift", "Страница", color="#121C2C", color2="#2A3E5C"),
+            accent("Переключение", "#5CD0C0", "ControlLeft", "Tab"),
+            accent("Открыть и закрыть", "#E0B070", "KeyT", "KeyW", "KeyN"),
+            accent("Адрес и обновление", "#D090B0", "KeyL", "KeyR", "F5"),
+            accent("Вкладки по номеру", "#8090D0", "Digit1", "Digit2", "Digit3", "Digit4",
+                   "Digit5", "Digit6", "Digit7", "Digit8", "Digit9"),
+            layer("tap", "reactive_fade", "Отклик", color="#FFFFFF", color2="#78C8E0", life=420),
+            brightness=.58)),
+        ("Работа", preset("sheets-flow", "Таблицы", 60, 8400,
+            layer("sheet", "gradient_shift", "Сетка", color="#12241E", color2="#2A5848"),
+            layer("pad", "wave_linear", "Цифровой блок", scope="pick", targets=["numpad"], angle=90,
+                  color="#48B890", color2="#D0F8E4"),
+            accent("Переход по ячейкам", "#E8C878", "Tab", "Enter", "arrows"),
+            accent("Правка", "#D88868", "F2", "Delete", "Backspace"),
+            layer("tap", "press", "Ввод", color="#FFFFFF", color2="#90E0B8", life=480),
+            brightness=.56)),
+        ("Работа", preset("deep-focus", "Глубокий фокус", 60, 8000,
+            layer("calm", "gradient_shift", "Вода", color="#143848", color2="#3A9088"),
+            layer("pulse", "breath", "Дыхание", color="#1E5060", color2="#78D0C4", opacity=36),
+            layer("tap", "reactive_fade", "Мягкий отклик", color="#E8FFF8", color2="#58B8B0",
+                  life=720), brightness=.4)),
+        ("Нажатия", preset("heat-type", "Тепло печати", 60, 7000,
+            layer("desk", "gradient_shift", "Стол", color="#141820", color2="#2A3448"),
+            layer("heat", "reactive_heatmap", "Нагрев клавиш", color="#F0C878", color2="#E06050"),
+            layer("tip", "press", "Касание", color="#FFFFFF", color2="#88C8E0", life=320),
+            brightness=.6)),
+        ("Спокойные", preset("soft-breath", "Мягкое дыхание", 60, 10000,
+            layer("base", "solid", "Тёмный фон", color="#12161C"),
+            layer("air", "breath", "Дыхание", color="#1A2830", color2="#5A8890", opacity=55),
+            accent("Ориентиры", "#8A9AA8", "KeyF", "KeyJ", "Enter", "Space"),
+            brightness=.32)),
+        ("Динамика", preset("soft-orbit", "Тихая орбита", 60, 6400,
+            layer("field", "wave_radial", "Кольца", cycles=2, color="#121828", color2="#4A78A0",
+                  palette=[{"pos": 0, "color": "#101420"}, {"pos": .55, "color": "#3A6888"},
+                           {"pos": 1, "color": "#A8D8E8"}]),
+            layer("drift", "wave_linear", "Дрейф", blend="screen", opacity=28, angle=-18,
+                  color="#0C1018", color2="#68A8C0"),
+            layer("tap", "reactive_sonar", "Отклик", blend="screen",
+                  color="#D8F0FF", color2="#6090C0", life=1000), brightness=.62)),
+    ]
+    for tag, scene in useful:
+        scene["tags"] = [tag, "Новое", "60 FPS"]
+    useful = [item for _, item in useful]
+    if version == 13:
+        return [normalize(s) for s in base + useful]
+    for scene in useful:
+        scene["tags"].remove("Новое")
+
+    # Light driven by the sound of the PC. Studio starts the capture by itself while such a scene is shown.
+    def stops(*colors):
+        return [{"pos": position, "color": value} for position, value in colors]
+    music = [
+        preset("music-stereo", "Стереоуровни", 60, 6000,
+            layer("floor", "solid", "Тёмный фон", color="#0A0E14"),
+            layer("meters", "audio_stereo", "Левый и правый канал", random=True), brightness=.7),
+        preset("music-wave", "Звуковая волна", 60, 6000,
+            layer("floor", "gradient_shift", "Глубина", color="#080C18", color2="#141A30"),
+            layer("wave", "audio_wave", "Волна от центра", random=True),
+            layer("kick", "audio_beat", "Удар", blend="screen", opacity=30,
+                  color="#FFFFFF", color2="#FFFFFF", life=320), brightness=.7),
+        preset("music-organ", "Цветомузыка", 60, 6000,
+            layer("floor", "solid", "Тёмный фон", color="#08080C"),
+            layer("zones", "audio_bands", "Бас, середина, верх", random=True), brightness=.7),
+        preset("music-waterfall", "Спектрограмма", 60, 6000,
+            layer("floor", "solid", "Тёмный фон", color="#070A12"),
+            layer("fall", "audio_waterfall", "Падающий спектр", random=True),
+            brightness=.7),
+        preset("music-beat", "Удар баса", 60, 6000,
+            layer("floor", "gradient_shift", "Сцена", color="#0C0814", color2="#1C1030"),
+            layer("flash", "audio_beat", "Вспышка", opacity=45, life=380, random=True),
+            layer("rings", "audio_ripple", "Кольца от удара", random=True, width=1.6),
+            layer("tap", "reactive_fade", "След нажатия", color="#FFFFFF", color2="#B070E0", life=420),
+            brightness=.7),
+        # Quiet enough to type with: the keyboard only breathes with the music.
+        preset("music-desk", "Музыка за работой", 60, 10000,
+            layer("base", "gradient_shift", "Стол", color="#141A24", color2="#283848"),
+            layer("glow", "solid", "Свечение от баса", color="#5AB8C8", opacity=0,
+                  bindings=[{"param": "opacity", "source": "audio.bass", "min": 0, "max": 60}]),
+            layer("air", "audio_spectrum", "Тихий спектр", random=True, opacity=45),
+            layer("tap", "reactive_fade", "Отклик", color="#F0FAFF", color2="#68A8C0", life=600),
+            brightness=.45),
+    ]
+    for scene in music:
+        scene["tags"] = ["Музыка", "Новое", "60 FPS"]
+    for scene in music[:4]:
+        scene["layers"].append(layer("tap", "reactive_fade", "След нажатия", color="#FFFFFF", color2="#FFFFFF", life=350))
+    # Every moving scene answers a key press. These had no layer for it.
+    answers = {
+        "vector-radar": layer("tap", "reactive_sonar", "Отклик", blend="screen", color="#D8F4FF", color2="#5BC4C0", life=800),
+        "boreal-light": layer("tap", "reactive_fade", "Отклик", color="#E8FFF4", color2="#3BFFC3", life=700),
+        "reef-glow": layer("tap", "ripple", "Круги от клавиш", blend="screen", color="#CBFFF4", color2="#1AB3D4", life=1000),
+        "desert-sunset": layer("tap", "reactive_fade", "Отклик", color="#FFF0D0", color2="#FF924A", life=700),
+        "ember-hearth": layer("tap", "reactive_sparks", "Искры от клавиш", color="#FFE382", color2="#F45B16", life=520),
+        "sakura-drift": layer("tap", "reactive_fade", "Отклик", color="#FFFFFF", color2="#FF92BD", life=750),
+        "rally-dash": layer("tap", "reactive_fade", "Отклик", color="#FFFFFF", color2="#8AD4E8", life=380),
+        "orbital-dust": layer("tap", "reactive_halo", "Отклик", color="#FFFAD9", color2="#88BCFF", life=650),
+    }
+    for index, scene in enumerate(base):
+        if scene["id"] in answers:
+            base[index] = {**scene, "layers": [*scene["layers"], answers[scene["id"]]]}
+    # The older music scene joins the many-coloured ones; defaults(13) above keeps its first look.
+    pulse = preset("music-pulse", "Пульс музыки", 60, 6000,
+        layer("floor", "gradient_shift", "Сцена", color="#10101C", color2="#2A2040"),
+        layer("bars", "audio_spectrum", "Спектр", random=True),
+        layer("kick", "audio_pulse", "Бас", blend="screen", opacity=45, random=True),
+        layer("tap", "reactive_fade", "След нажатия", color="#FFFFFF", color2="#FFFFFF", life=350), brightness=.7)
+    pulse["tags"] = ["Музыка", "60 FPS"]
+    return [normalize(pulse if s["id"] == "music-pulse" else s) for s in base + useful + music]
 
 
 @dataclass(frozen=True)

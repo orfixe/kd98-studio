@@ -257,13 +257,16 @@ function renderProperties() {
     extras = !["solid","press","media_gif","screen_ambilight","custom_shader"].includes(layer.kind)
       ? `<div class="cols2">${colorField("Цвет A","color",layer.color)}${colorField("Цвет B","color2",layer.color2)}</div>`
       : colorField("Цвет","color",layer.color);
-    if (layer.kind === "contour") {
+    if (layer.kind.startsWith("audio_")) extras += `<label class="toggle-label"><input type="checkbox" data-check="random" ${layer.random ? "checked" : ""}>
+        <span class="switch"></span>Случайные цвета</label>`;
+    if (layer.kind === "contour" || layer.kind.startsWith("audio_")) {
       extras += `<label class="toggle-label"><input type="checkbox" data-check="rainbow" ${layer.rainbow ? "checked" : ""}>
         <span class="switch"></span>Бегущий спектр</label>`;
     }
     if (layer.kind !== "solid" && layer.kind !== "press" && ((layer.clock??type.clock)!=="scene" || layer.kind==="strobe"))
       extras += range("Скорость","speed",layer.speed,0.15,3,0.05,"×");
     if (!["solid","press","media_gif","screen_ambilight","custom_shader"].includes(layer.kind)) extras += range("Ширина","width",layer.width,.35,4,.05,"");
+    if (layer.kind==="audio_beat") extras += range("Затухание","life",layer.life,150,3000,25," мс");
     if (reactive) {
       extras += range(precise ? "Длительность" : "Затухание","life",layer.life,150,3000,25," мс");
       extras += selection("Клавиша-триггер","trigger",SOURCES,layer.trigger);

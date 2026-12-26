@@ -192,7 +192,9 @@ function proSnapshot(frame) {
     for (const capture of captures.values()) capture.pump?.();
   }
   if ($("audio-meter").closest("details").open) [...$("audio-meter").children].forEach((bar,n)=>bar.style.setProperty("--level",(100*(frame.audio?.[n]??0))+"%"));
-  $("audio-status").textContent=diagnostic.audio??"";
+  audioEnabled=Boolean(diagnostic.audioManual);
+  $("audio-toggle").textContent=audioEnabled?"Остановить захват":"Захватывать звук";
+  $("audio-status").textContent=(diagnostic.audio??"")+(diagnostic.audioScene&&diagnostic.audio?" · включён сценой":"");
   if ($("desktop-status")) $("desktop-status").textContent=diagnostic.desktop??"";
   if ($("diagnostic-text")) $("diagnostic-text").textContent=diagnosticText();
   if (scene.id!==frame.scene&&!dirty&&!loadingScene&&!comparing) {
@@ -264,8 +266,7 @@ function startProHandlers() {
     await post("compare",{scene:comparing?(undo.at(-1)??initial):null});
   });
   $("audio-toggle").onclick=()=>safely(async()=>{
-    await post("audio",{on:!audioEnabled}); audioEnabled=!audioEnabled;
-    $("audio-toggle").textContent=audioEnabled?"Остановить захват":"Захватывать звук";
+    await post("audio",{on:!audioEnabled});
   });
   document.addEventListener("pointerdown",event=>{
     if (event.target.closest("[data-range],#keyboard")) editRun=performance.now();

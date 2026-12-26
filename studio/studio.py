@@ -21,7 +21,7 @@ from urllib.request import Request, urlopen
 import webbrowser
 
 from engine import KEYS, ROOT, Renderer, Strike, normalize
-from audio import Loopback
+from audio import Loopback, uses_audio
 from catalog import CATALOG
 from compositor import active_condition, clamp, linear, srgb
 from desktop import DesktopCapture
@@ -83,6 +83,8 @@ class Studio:
         self.tray = None
         self.shader_runs = {}
         self.audio = Loopback(lambda data: self.set_signals({**data,"audio.at":time.monotonic()}))
+        self.audio_manual = False   # the capture button of the audio monitor
+        self.audio_scene = False    # the shown scene has a layer that listens
         self.desktop = DesktopCapture(self.set_desktop_frame)
         self.lookback = None
         self.transient = False
@@ -106,7 +108,20 @@ class Studio:
             self.configure_dial(self.keymap.data.get("dial", {}))
         except (RuntimeError, ValueError) as error:
             self.dial.error = str(error)
+        self.sync_audio()
         self.worker.start()
+
+    def sync_audio(self):
+        """Capture the sound of the PC while the shown scene listens to it or the monitor asks for it."""
+        self.audio_scene = uses_audio(self.scene["layers"])
+        wanted = self.audio_manual or self.audio_scene
+        if wanted != self.audio.on:
+            self.audio.enable(wanted)
+
+    def set_audio(self, on):
+        with self.condition:
+            self.audio_manual = on
+            self.sync_audio()
 
     def read_profile(self):
         if not self.profile.exists():
@@ -207,6 +222,8 @@ class Studio:
                    scene.get("usbFps", self.manual_usb_fps))
             if fps != self.output.fps:
                 self.output.set_fps(fps)
+        if hasattr(self, "audio"):
+            self.sync_audio()
 
     def set_signals(self,data):
         with self.condition:
@@ -664,7 +681,8 @@ class Studio:
                 diagnostic = {"fps":round((len(timings)-1)/span,1),"hid":len(last),
                               "cpu":round(sum(item[1] for item in timings)/span*100,1),
                               "reports": [{"sequence":sequence,"bytes":size} for _,sequence,size in sent[-8:]],
-                              "audio":self.audio.status,"desktop":self.desktop.status}
+                              "audio":self.audio.status,"audioManual":self.audio_manual,
+                              "audioScene":self.audio_scene,"desktop":self.desktop.status}
                 report_at = now
             with self.condition:
                 if renderer is self.renderer:
@@ -882,7 +900,7 @@ class Handler(BaseHTTPRequestHandler):
                     app.press(key,data.get("held") is True)
                 return self.respond(200, {"ok": True})
             elif path == "/api/audio":
-                app.audio.enable(data.get("on") is True)
+                app.set_audio(data.get("on") is True)
                 return self.respond(200,{"ok":True})
             elif path == "/api/media":
                 app.media_frame(data)

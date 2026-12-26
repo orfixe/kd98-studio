@@ -66,7 +66,7 @@ assert any(frame(mask,strikes=[Strike(g,.91)]))
 assert frame(shader,150)!=frame(shader,900)
 documented=re.findall(r"^\| `([a-z0-9_]+)` \|",text[text.index("## Каталог 93 типов слоёв"):],flags=re.M)
 documented=[kind for kind in documented if kind!="kind"]
-assert len(documented)==93 and set(documented)==set(CATALOG), (len(documented),set(CATALOG)-set(documented),set(documented)-set(CATALOG))
+assert len(documented)==98 and set(documented)==set(CATALOG), (len(documented),set(CATALOG)-set(documented),set(documented)-set(CATALOG))
 js=temp/"sample.js"
 js.write_text(blocks("javascript")[0]+"""
 for (let i=0;i<=100;i++) {
@@ -85,5 +85,5 @@ except ValueError:
     pass
 else:
     raise AssertionError("An extra archive member was accepted")
-print("PASS: RGBPack build, current and legacy imports, exact reaction, masks, shaders and all 93 catalog entries.")
+print("PASS: RGBPack build, current and legacy imports, exact reaction, masks, shaders and all 98 catalog entries.")
 scratch.cleanup()

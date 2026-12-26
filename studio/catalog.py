@@ -36,6 +36,8 @@ GROUPS = {
     },
     "Источники": {
         "audio_spectrum": "Аудиоспектр", "audio_pulse": "Аудиопульс", "audio_ripple": "Аудиорябь",
+        "audio_stereo": "Стереоуровень", "audio_wave": "Звуковая волна", "audio_bands": "Цветомузыка",
+        "audio_waterfall": "Спектрограмма", "audio_beat": "Вспышка в такт",
         "screen_ambilight": "Ambilight", "media_gif": "Медиа", "custom_shader": "Слой-шейдер", "game_state": "Игровые данные",
     },
     "Композиция": {

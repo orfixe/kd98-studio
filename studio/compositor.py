@@ -22,6 +22,7 @@ NUM_ZERO, RELOAD, USE, BUY = CODES["Numpad0"], CODES["KeyR"], CODES["KeyE"], COD
 NUMPAD = {index for code,index in CODES.items() if code.startswith("Num")}
 KILLS = {CODES[code]: n for n,code in enumerate(("KeyZ","KeyX","KeyC","KeyV","KeyB"))}  # kills of the round
 BOMB_SECONDS = 40
+AUDIO_ROWS = 1+max(key["row"] for key in KEYS)
 
 
 def game_hud(key, state, now, tint):
@@ -151,6 +152,16 @@ def from_oklch(light,chroma,hue):
                (light-.0894841775*a-1.291485548*b)**3)
     return (4.0767416621*l-3.3077115913*m+.2309699292*s, -1.2684380046*l+2.6097574011*m-.3413193965*s,
             -.0041960863*l-.7034186147*m+1.707614701*s)
+
+
+@lru_cache(maxsize=1024)
+def random_color(key, roll):
+    """A saturated colour that depends only on the key and on the number of the change."""
+    value = (key*73856093 ^ roll*19349663 ^ (key+roll)*83492791) & 0xFFFFFFFF
+    value = (value ^ value >> 15)*0x2C1B3C6D & 0xFFFFFFFF
+    value = (value ^ value >> 12)*0x297A2D39 & 0xFFFFFFFF
+    value ^= value >> 15
+    return tuple(map(linear,colorsys.hsv_to_rgb((value & 0xFFFF)/65536,.75+.25*(value >> 16 & 0xFF)/255,1.)))
 
 
 def lerp(a,b,t):
@@ -587,10 +598,67 @@ class Renderer:
                 elif kind=="audio_pulse":
                     t = bass
                     strength = bass
+                elif kind=="audio_stereo":
+                    # Two meters grow from the middle: the left channel to the left edge, the right one to the right.
+                    side = "audio.left" if x<.5 else "audio.right"
+                    # The far end is the numpad on one side: the scale is stretched so that music reaches it
+                    # often, not only at its loudest.
+                    reach = clamp(abs(x-.5)*2)**1.7
+                    level = state.get(side,0)
+                    t = reach
+                    strength = clamp((level-reach)*8+.5) if level>.02 else 0.
+                    peak = state.get(side+".peak",0)
+                    if peak>.08 and abs(peak-reach)<.055:
+                        strength = 1.  # the held peak stays as a single column
+                elif kind=="audio_wave":
+                    # Loudness travels from the middle to both edges; a louder moment is a taller column.
+                    history = state.get("audio.history",())
+                    if history:
+                        span = min(len(history)-1,36/layer["speed"])
+                        first = int(clamp(abs(x-.5)*2)*span)
+                        level = max(history[first:first+max(1,int(span/10))])
+                        t = level
+                        strength = clamp((level*layer["width"]-abs(y-.5)*2)*5)
+                elif kind=="audio_bands":
+                    # Colour organ: bass on the left third, the middle in the centre, treble on the right.
+                    zone = min(2,int(clamp(x)*3))
+                    level = (bass,state.get("audio.mid",0),state.get("audio.high",0))[zone]
+                    t = zone/2
+                    strength = level*level
+                elif kind=="audio_waterfall":
+                    # The top row is the spectrum now, each row below is a moment earlier.
+                    rows = state.get("audio.rows",())
+                    if rows:
+                        row = KEYS[key]["row"]
+                        row = AUDIO_ROWS-1-row if layer.get("reverse") else row
+                        column = min(15,int(clamp(x)*16))
+                        if row == 0:
+                            level = state.get("audio.bands",rows[0])[column]
+                        else:
+                            step = max(1,int(2/layer["speed"]+.5))
+                            first = min(len(rows)-1,state.get("audio.row_count",0)%step+(row-1)*step)
+                            level = max(frame[column] for frame in rows[first:first+step])
+                        t = level
+                        strength = clamp((level-.22)*2.2)
+                elif kind=="audio_beat":
+                    # One flash for every beat, gone within the layer's life.
+                    age = (now-state.get("audio.peak_at",-100.))*1000/layer["life"]
+                    if 0<=age<1:
+                        t,strength = age,(1-age)**2
                 else:
                     age = now-state.get("audio.peak_at",-100.)
                     strength = clamp(1-abs(hypot(x-.5,y-.5)*2-age*layer["speed"]*2)/(.13*layer["width"])) if 0<=age<1 else 0.
                     t = clamp(age)
+                if layer.get("random"):
+                    # Every key has a colour of its own; all of them change together, within a blink.
+                    roll = state.get("audio.roll",0)
+                    color = random_color(key,roll)
+                    mix = (now-state.get("audio.roll_at",-100.))/.12
+                    if 0 <= mix < 1:
+                        color = lerp(random_color(key,roll-1),color,mix)
+                elif compiled.rainbow:
+                    # Many colours: the spectrum lies across the keyboard, leans a little and drifts once per scene.
+                    t = (x+y*.25+p)%1
             elif kind=="game_state":
                 color,strength = game_hud(key,state,now,lambda level: compiled.color(ease(level,curve),exact))
             elif kind in ("screen_ambilight","media_gif"):

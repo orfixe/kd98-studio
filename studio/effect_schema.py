@@ -37,7 +37,7 @@ def compatible_layer(layer):
 def normalized_extras(raw, number, color, one_of, text):
     extras = {field: number(raw[field], low, low, high) for field, (low, high) in LIMITS.items()
               if field in raw and field not in ("opacity", "speed", "width", "life")}
-    for field in ("reverse", "mask_only", "locked", "solo", "loop"):
+    for field in ("reverse", "mask_only", "locked", "solo", "loop", "random"):
         if field in raw:
             extras[field] = raw[field] is True
     for field, vocabulary in (("color_space", SPACES), ("easing", EASINGS), ("mirror", ("x", "y", "both")),

@@ -312,8 +312,8 @@ async function test() {
       exceptions.map(detail=> detail.exception?.description));
     throw error;
   }
-  assert.equal(await evaluate("document.querySelectorAll('.effect-menu-button').length"),93);
-  assert.equal(await evaluate("document.querySelectorAll('.scene-button').length"),34);
+  assert.equal(await evaluate("document.querySelectorAll('.effect-menu-button').length"),98);
+  assert.equal(await evaluate("document.querySelectorAll('.scene-button').length"),44);
   assert.equal(await evaluate("document.querySelector('#color-mode').value"),"smooth");
   assert.equal(await evaluate("document.documentElement.scrollWidth <= window.innerWidth"),true);
   assert.equal(await evaluate("document.querySelector('.keyboard').getBoundingClientRect().width > 640"),true);
@@ -322,8 +322,8 @@ async function test() {
   await setupAndFn({cdp,evaluate,click,state});
   const original = await state();
   assert.equal((await fetch(base + "/kd98-studio.ico")).ok,true);
-  assert.equal(original.library.filter(scene => scene.tags.includes("90 FPS")).length,5);
-  assert.equal(original.library.filter(scene => scene.tags.includes("60 FPS")).length,29);
+  assert.equal(original.library.filter(scene => scene.tags.includes("90 FPS")).length,1);
+  assert.equal(original.library.filter(scene => scene.tags.includes("60 FPS")).length,43);
   await click('[data-scene="boreal-light"]');
   await until(async () => (await state()).usbFps === 60);
   // Keyboard memory: asked first, then the stock light-mode and colour tables go out and are confirmed.
@@ -381,7 +381,7 @@ async function test() {
   const edited = (await state()).scene;
   await service("scene", {...edited, name:"Северное сияние · тест"});
   assert.equal((await state()).usbFps,15);
-  await click('[data-scene="spectral-turbine"]');
+  await click('[data-scene="vector-radar"]');
   await until(async () => (await state()).usbFps === 90);
   assert.equal(JSON.parse(fs.readFileSync(path.join(profile,"studio.json"),"utf8")).usbFps,90);
 
@@ -441,6 +441,14 @@ async function test() {
   await click('[data-layer-action="duplicate"]');
   await until(async () => (await state()).scene.layers.length === 5);
   await click('[data-layer-action="down"]');
+  await click('[data-layer-action="remove"]');
+  await until(async () => (await state()).scene.layers.length === 4);
+  // A sound layer: random colours and the spectrum of colours are its two switches, the flash has a fade time.
+  await click('.effect-menu-button[data-add="audio_beat"]');
+  await until(async () => (await state()).scene.layers.at(-1).kind === "audio_beat");
+  assert.equal(await evaluate("document.querySelectorAll('#properties [data-check=\"random\"],#properties [data-check=\"rainbow\"],#properties [data-range=\"life\"],#properties input[data-field=\"life\"]').length >= 2"),true);
+  await click('#properties [data-check="random"]');
+  await until(async () => (await state()).scene.layers.at(-1).random === true);
   await click('[data-layer-action="remove"]');
   await until(async () => (await state()).scene.layers.length === 4);
   await click('.effect-menu-button[data-add="frames"]');
