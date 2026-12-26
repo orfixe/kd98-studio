@@ -21,6 +21,7 @@ NUM_DIGITS = {CODES[f"Numpad{n}"]: n for n in range(1,10)}        # three keys p
 NUM_ZERO, RELOAD, USE, BUY = CODES["Numpad0"], CODES["KeyR"], CODES["KeyE"], CODES["KeyB"]
 NUMPAD = {index for code,index in CODES.items() if code.startswith("Num")}
 KILLS = {CODES[code]: n for n,code in enumerate(("KeyZ","KeyX","KeyC","KeyV","KeyB"))}  # kills of the round
+MOVE = {CODES[code] for code in ("KeyW","KeyA","KeyS","KeyD")}
 BOMB_SECONDS = 40
 AUDIO_ROWS = 1+max(key["row"] for key in KEYS)
 
@@ -32,7 +33,9 @@ def game_hud(key, state, now, tint):
     F1…F12, R blinks red as a reload reminder. A planted bomb is counted on the numpad:
     0 blinks, 1…9 light up one by one (a row is ten seconds), the last ten
     seconds blink and the last five alternate with white. Z X C V B count the
-    kills of the round, headshots first in gold; B is green in freeze time and
+    kills of the round, headshots first in gold; the fifth kill turns the whole
+    keyboard gold for a moment. W A S D beat red while a quarter of the health or
+    less is left. B is green in freeze time and
     E while a bomb is planted and the player carries a defuse kit. Being
     flashed, a hit, the plant, the explosion or the defuse and the end of a
     round take the whole keyboard for a moment, smoke greys it. A dead
@@ -49,6 +52,10 @@ def game_hud(key, state, now, tint):
     ended = now-get("game.bomb_end_at",-100.)
     if get("game.bomb_result") and 0 <= ended < 2:
         return (red if get("game.bomb_result") == "exploded" else from_hex("#4DA3FF")), 1-(ended/2)**2
+    # Five kills in a round: gold over everything, fading within a second and a half.
+    ace = now-get("game.kill_at",-100.)
+    if get("game.kills",0) >= 5 and 0 <= ace < 1.5 and not dead:
+        return from_hex("#FFC83D"), (1-ace/1.5)*(.7+.3*cos(ace*tau*3))
     result_age = now-max(get("game.result_at",-100.),get("game.bomb_end_at",-100.)+2)
     if get("game.result") and 0 <= result_age < 3:
         return (green if get("game.result") > 0 else red), .25+.45*(.5+.5*cos(result_age*tau*1.5))
@@ -71,6 +78,9 @@ def game_hud(key, state, now, tint):
             strength = 1. if new else .9
         elif key == BUY and get("game.buy"):
             color, strength = green, .6  # freeze time: the buy menu key
+    elif key in MOVE:
+        if 0 < health <= .25:
+            color, strength = red, .35+.45*(.5+.5*cos(now*tau*1.6))  # a heartbeat under the fingers
     elif key == USE:
         if get("game.kit") and planted is not None:
             color, strength = green, .9  # a planted bomb and a defuse kit in the pocket

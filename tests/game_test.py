@@ -41,7 +41,10 @@ assert [key(f"F{n}",100)[1] for n in (1,6,7,12)] == [1.,1.,0.,0.]
 assert all(key(code,100)[0] is None for code in [*pad,"Numpad0","NumpadEnter","KeyR","KeyW"])
 # A hit flashes red everywhere and low health blinks.
 packet(101, health=20, armor=50)
-assert key("KeyW",101.05)[0] == RED and key("KeyW",101.3)[0] is None
+assert key("KeyQ",101.05)[0] == RED and key("KeyQ",101.3)[0] is None
+# With a quarter of the health or less W A S D beat red; the beat never goes dark and stops with more health.
+beat = [key("KeyW",101.3+n/16)[1] for n in range(10)]
+assert all(key(code,101.3)[0] == RED for code in ("KeyW","KeyA","KeyS","KeyD")) and .34 < min(beat) < .4 < .75 < max(beat) <= .8
 assert key("Digit1",101.4)[1] == 1. and key("Digit1",101.6)[1] == .35 and key("Digit3",101.4)[0] is None
 # The clip is a reload reminder: red blinks slowly at half, faster at a quarter and swaps with white when empty.
 # A knife in hand is not an empty clip.
@@ -98,6 +101,13 @@ GOLD, GREY = from_hex("#FFC83D"), from_hex("#3A3F46")
 three = own(round_kills=3, round_killhs=1)
 assert [shown(three,code)[0] for code in ("KeyZ","KeyX","KeyC","KeyV")] == [GOLD,GREEN,GREEN,None]
 assert own(round_kills=9, round_killhs=12)["game.headshots"] == 5 and own(round_kills="x")["game.kills"] == 0
+assert shown(own(health=26),"KeyW")[0] is None and shown(own(health=25),"KeyW")[0] == RED
+# The fifth kill of a round turns everything gold for a second and a half; four kills and a dead player get nothing.
+ace = {**own(round_kills=5, round_killhs=2), "game.kill_at":1000.}
+assert all(shown(ace,code,1000.1)[0] == GOLD and shown(ace,code,1000.1)[1] > .5 for code in ("KeyW","Digit1","Numpad5","F1"))
+assert shown(ace,"KeyW",1001.6)[0] is None and shown(ace,"KeyZ",1001.6) == (GOLD,.9)
+assert shown({**own(round_kills=4), "game.kill_at":1000.},"KeyW",1000.1)[0] is None
+assert shown({**ace, "game.dead":True},"KeyW",1000.1) == (GREY,.8)
 assert shown(own(smoked=255),"KeyW") == (from_hex("#9AA0A6"),.6) and shown(own(smoked=255),"Digit1")[0] == ("tint",1.)
 dead = own(health=0)
 watching = game_signal({"provider":{"steamid":"1"},"player":{"steamid":"2","activity":"playing",
@@ -126,4 +136,4 @@ Studio.game_update(app, own(round_kills=1), 902); assert app.signals["game.kill_
 assert game_signal({"hero":{"health":300,"max_health":600}},clamp)["game.health"] == .5
 assert game_signal({"health":16,"maxHealth":20,"armor":10,"maxArmor":20},clamp)["game.armor"] == .5
 assert game_signal({"player":"junk","round":[],"bomb":7},clamp)["game.planted"] is False
-print("PASS: health, armour and clip meters, hit and flash, bomb timer on the numpad from plant to defuse, observer countdown, round result, side colour, kills, smoke, death, hints, foreign packets")
+print("PASS: health, armour and clip meters, hit and flash, bomb timer on the numpad from plant to defuse, observer countdown, round result, side colour, kills and the fifth one, low health on W A S D, smoke, death, hints, foreign packets")
