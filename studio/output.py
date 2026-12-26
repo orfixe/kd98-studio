@@ -26,6 +26,7 @@ class UsbOutput:
         self.requested = False
         self.finished = False
         self.sent = deque(maxlen=100)
+        self.cost = 0.  # seconds one frame takes to reach the keyboard, smoothed
         self.thread = threading.Thread(target=self.run, name="KD98 USB output", daemon=True)
         self.thread.start()
 
@@ -105,6 +106,7 @@ class UsbOutput:
             sequence += 1
             first = last_sent is None
             last_sent = time.monotonic()
+            self.cost = last_sent-started if not self.cost else self.cost*.8+(last_sent-started)*.2
             self.sent.append((last_sent, sequence, len(packet)))
             if first:
                 detail = "После сбоя USB используются увеличенные паузы." if conservative else ""

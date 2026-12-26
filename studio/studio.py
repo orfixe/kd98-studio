@@ -704,6 +704,10 @@ class Studio:
                     self.condition.notify_all()
             previous = now
             render_fps = max(60, self.output.fps) if self.output.requested else 60
+            if self.output.requested and self.output.cost:
+                # A frame takes the keyboard tens of milliseconds over USB. Frames drawn faster than
+                # they can be sent are never shown: draw a little above that rate and no more.
+                render_fps = min(render_fps, max(20, int(1.15/self.output.cost)+1))
             render_interval = 1 / render_fps
             render_at += render_interval
             if render_at <= now:
